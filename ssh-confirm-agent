@@ -1,0 +1,21 @@
+#!/bin/sh
+# Run a second copy of the stock ssh-agent that asks for Touch ID before using keys
+# added with the "confirm" constraint. Apple's own ssh-agent is left alone.
+set -eu
+
+bin=$(cd "$(dirname "$0")" && pwd)
+sock="$HOME/.ssh/confirm-agent.sock"
+
+mkdir -p -m 700 "$HOME/.ssh"
+
+# ssh-add exits 2 only if no agent answers. Don't take the socket from a live one.
+status=0
+SSH_AUTH_SOCK="$sock" /usr/bin/ssh-add -l >/dev/null 2>&1 || status=$?
+if [ "$status" -ne 2 ]; then
+  echo "An agent is already running on $sock" >&2
+  exit 1
+fi
+rm -f "$sock"
+
+export SSH_ASKPASS="$bin/ssh-confirm" SSH_ASKPASS_REQUIRE=force
+exec /usr/bin/ssh-agent -D -a "$sock"
